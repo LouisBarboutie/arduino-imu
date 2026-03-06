@@ -1,5 +1,9 @@
-#include <Adafruit_LSM9DS1.h>
+#include "Adafruit_LSM9DS1.h"
 #include <Wire.h>
+
+#include <string.h>
+
+#include "telemetry.hpp"
 
 // Using I2C
 Adafruit_LSM9DS1 sensor = Adafruit_LSM9DS1();
@@ -23,10 +27,19 @@ void setup() {
     delay(1);
   }
 
+  String msg;
   if (!sensor.begin()) {
-    Serial.println("Error: failed to initialize LSM9DS1");
+    msg = "Error: failed to initialize LSM9DS1";
+  } else {
+    msg = "Initialized LSM9DS1";
   }
-  Serial.println("Initialized LSM9DS1");
+
+  uint8_t length = msg.length();
+  uint8_t* buffer = new uint8_t[length + 1];
+  buffer[0] = length;
+  memcpy(&buffer[1], msg.c_str(), length);
+  telemetry::send_packet(telemetry::Type::TEXT, telemetry::Topic::TEXT, buffer, length + 1);
+  delete[] buffer;
 
   setupSensor();
 }
@@ -37,23 +50,23 @@ void loop() {
   sensors_event_t a, m, g, temp;
   sensor.getEvent(&a, &m, &g, &temp);
 
-  Serial.print("Accelerometer: ");
-  Serial.print("a_x="); Serial.print(a.acceleration.x); Serial.print(" m/s^2\t");
-  Serial.print("a_y="); Serial.print(a.acceleration.y); Serial.print(" m/s^2\t");
-  Serial.print("a_z="); Serial.print(a.acceleration.z); Serial.print(" m/s^2\t");
-  Serial.println();
+  uint8_t acc_data[3 * sizeof(float)];
+  memcpy(&acc_data[0 * sizeof(float)], &a.acceleration.x, sizeof(float));
+  memcpy(&acc_data[1 * sizeof(float)], &a.acceleration.y, sizeof(float));
+  memcpy(&acc_data[2 * sizeof(float)], &a.acceleration.z, sizeof(float));
+  telemetry::send_packet(telemetry::Type::VEC3, telemetry::Topic::ACC_DATA, acc_data, 3 * sizeof(float));
 
-  Serial.print("Gyrometer: ");
-  Serial.print("g_x="); Serial.print(g.gyro.x); Serial.print(" rad/s\t");
-  Serial.print("g_y="); Serial.print(g.gyro.y); Serial.print(" rad/s\t");
-  Serial.print("g_z="); Serial.print(g.gyro.z); Serial.print(" rad/s\t");
-  Serial.println();
+  uint8_t gyr_data[3 * sizeof(float)];
+  memcpy(&gyr_data[0 * sizeof(float)], &g.gyro.x, sizeof(float));
+  memcpy(&gyr_data[1 * sizeof(float)], &g.gyro.y, sizeof(float));
+  memcpy(&gyr_data[2 * sizeof(float)], &g.gyro.z, sizeof(float));
+  telemetry::send_packet(telemetry::Type::VEC3, telemetry::Topic::GYR_DATA, gyr_data, 3 * sizeof(float));
 
-  Serial.print("Magnetometer: ");
-  Serial.print("m_x="); Serial.print(m.magnetic.x); Serial.print(" uT\t");
-  Serial.print("m_y="); Serial.print(m.magnetic.y); Serial.print(" uT\t");
-  Serial.print("m_z="); Serial.print(m.magnetic.z); Serial.print(" uT\t");
-  Serial.println();
+  uint8_t mag_data[3 * sizeof(float)];
+  memcpy(&mag_data[0 * sizeof(float)], &m.magnetic.x, sizeof(float));
+  memcpy(&mag_data[1 * sizeof(float)], &m.magnetic.y, sizeof(float));
+  memcpy(&mag_data[2 * sizeof(float)], &m.magnetic.z, sizeof(float));
+  telemetry::send_packet(telemetry::Type::VEC3, telemetry::Topic::MAG_DATA, mag_data, 3 * sizeof(float));
 
-  delay(200);
+  delay(20);
 }
